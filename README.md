@@ -106,6 +106,46 @@ curl http://localhost:8000/health
 
 ---
 
+## MVP Backend Actuel
+
+Cette version contient une première tranche exploitable du produit :
+
+- création de restaurants
+- création et listing des équipiers par restaurant
+- génération d'un planning hebdomadaire
+- solveur Google OR-Tools CP-SAT quand la dépendance est disponible
+- fallback déterministe pour garder l'API testable en local
+
+### Lancer l'API sans Docker
+
+```bash
+set PYTHONPATH=backend
+set DEBUG=true
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+### Tester le backend
+
+```bash
+set PYTHONPATH=backend
+set DEBUG=true
+python -m pytest backend/tests -v
+```
+
+### Endpoints MVP
+
+| Méthode | URL | Description |
+|---|---|---|
+| `GET` | `/api/v1/status` | État de l'API |
+| `POST` | `/api/v1/restaurants` | Créer un restaurant |
+| `GET` | `/api/v1/restaurants` | Lister les restaurants |
+| `POST` | `/api/v1/restaurants/{id}/employees` | Ajouter un équipier |
+| `GET` | `/api/v1/restaurants/{id}/employees` | Lister les équipiers |
+| `POST` | `/api/v1/restaurants/{id}/schedules/generate` | Générer un planning |
+| `GET` | `/api/v1/restaurants/{id}/schedules` | Lister les plannings générés |
+
+---
+
 ## 🗺️ Roadmap
 
 ```
