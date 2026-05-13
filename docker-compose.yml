@@ -1,0 +1,110 @@
+services:
+  # ─────────────────────────────────────────
+  # API FastAPI
+  # ─────────────────────────────────────────
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: shiftsync_api
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://shiftsync:shiftsync_pass@db:5432/shiftsync_db
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=dev_secret_key_change_in_production
+      - ENVIRONMENT=development
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - shiftsync_network
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────
+  # Worker Celery (IA / OR-Tools)
+  # ─────────────────────────────────────────
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: shiftsync_worker
+    command: celery -A app.worker.celery_app worker --loglevel=info --concurrency=2
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://shiftsync:shiftsync_pass@db:5432/shiftsync_db
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=dev_secret_key_change_in_production
+      - ENVIRONMENT=development
+    volumes:
+      - ./backend:/app
+    depends_on:
+      - api
+      - redis
+    networks:
+      - shiftsync_network
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────
+  # PostgreSQL
+  # ─────────────────────────────────────────
+  db:
+    image: postgres:15-alpine
+    container_name: shiftsync_db
+    environment:
+      POSTGRES_USER: shiftsync
+      POSTGRES_PASSWORD: shiftsync_pass
+      POSTGRES_DB: shiftsync_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shiftsync -d shiftsync_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - shiftsync_network
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────
+  # Redis (Queue + Cache)
+  # ─────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: shiftsync_redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - shiftsync_network
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────
+  # Adminer (UI DB pour le dev)
+  # ─────────────────────────────────────────
+  adminer:
+    image: adminer:latest
+    container_name: shiftsync_adminer
+    ports:
+      - "8080:8080"
+    depends_on:
+      - db
+    networks:
+      - shiftsync_network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  shiftsync_network:
+    driver: bridge
